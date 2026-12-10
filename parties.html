@@ -1273,7 +1273,7 @@
     </div>
   </section>
 
-  <!-- ── See the band live — video gallery (click-to-play, lazy Vimeo) ── -->
+  <!-- ── See the band live — video gallery (click-to-play, lazy Bunny) ── -->
   <style>
     .vg-section { background: var(--ink); padding: var(--section-standard) var(--gutter); }
     .vg-head { text-align: center; max-width: 640px; margin: 0 auto clamp(36px, 5vw, 56px); }
@@ -1299,12 +1299,12 @@
       <h2 class="vg-heading">Watch the music in action</h2>
     </div>
     <div class="vg-grid">
-      <button class="vg-item" type="button" data-vid="1060251265"><img src="assets/video-thumbs/1060251265.jpg" alt="Teenage Dirtbag — live with the band" loading="lazy"><span class="vg-play">&#9654;</span><span class="vg-title">Teenage Dirtbag</span></button>
-      <button class="vg-item" type="button" data-vid="1060276192"><img src="assets/video-thumbs/1060276192.jpg" alt="Don't Look Back In Anger — live" loading="lazy"><span class="vg-play">&#9654;</span><span class="vg-title">Don't Look Back In Anger</span></button>
-      <button class="vg-item" type="button" data-vid="1059956074"><img src="assets/video-thumbs/1059956074.jpg" alt="Angels — Robbie Williams cover" loading="lazy"><span class="vg-play">&#9654;</span><span class="vg-title">Angels — Robbie Williams</span></button>
-      <button class="vg-item" type="button" data-vid="1067515784"><img src="assets/video-thumbs/1067515784.jpg" alt="Can't Take My Eyes Off You — live" loading="lazy"><span class="vg-play">&#9654;</span><span class="vg-title">Can't Take My Eyes Off You</span></button>
-      <button class="vg-item" type="button" data-vid="1060246533"><img src="assets/video-thumbs/1060246533.jpg" alt="Heart Of Gold — live" loading="lazy"><span class="vg-play">&#9654;</span><span class="vg-title">Heart Of Gold</span></button>
-      <button class="vg-item" type="button" data-vid="1069787578"><img src="assets/video-thumbs/1069787578.jpg" alt="Angels — live" loading="lazy"><span class="vg-play">&#9654;</span><span class="vg-title">Angels — Live</span></button>
+      <button class="vg-item" type="button" data-vid="0d4ce678-2dd3-4606-b21f-6b18f5b7a1e5"><img src="assets/video-thumbs/1060251265.jpg" alt="Teenage Dirtbag — live with the band" loading="lazy"><span class="vg-play">&#9654;</span><span class="vg-title">Teenage Dirtbag</span></button>
+      <button class="vg-item" type="button" data-vid="af2ec340-69c7-44f9-88bb-926bbb41122c"><img src="assets/video-thumbs/1060276192.jpg" alt="Don't Look Back In Anger — live" loading="lazy"><span class="vg-play">&#9654;</span><span class="vg-title">Don't Look Back In Anger</span></button>
+      <button class="vg-item" type="button" data-vid="e89a8b54-9e66-47a4-b205-3d67596cbf5c"><img src="assets/video-thumbs/1059956074.jpg" alt="Angels — Robbie Williams cover" loading="lazy"><span class="vg-play">&#9654;</span><span class="vg-title">Angels — Robbie Williams</span></button>
+      <button class="vg-item" type="button" data-vid="ab789db9-9ad9-4cae-89d7-79c0c5ed7f93"><img src="assets/video-thumbs/1067515784.jpg" alt="Can't Take My Eyes Off You — live" loading="lazy"><span class="vg-play">&#9654;</span><span class="vg-title">Can't Take My Eyes Off You</span></button>
+      <button class="vg-item" type="button" data-vid="c61d5e7e-d0b7-44c3-ac1f-76e975104a46"><img src="assets/video-thumbs/1060246533.jpg" alt="Heart Of Gold — live" loading="lazy"><span class="vg-play">&#9654;</span><span class="vg-title">Heart Of Gold</span></button>
+      <button class="vg-item" type="button" data-vid="26ef5039-2f13-4399-b4d4-3fa5ccc227b3"><img src="assets/video-thumbs/1069787578.jpg" alt="Angels — live" loading="lazy"><span class="vg-play">&#9654;</span><span class="vg-title">Angels — Live</span></button>
     </div>
   </section>
   <script>
@@ -1313,8 +1313,8 @@
         if (btn.classList.contains('vg-playing')) return;
         var id = btn.getAttribute('data-vid');
         var f = document.createElement('iframe');
-        f.src = 'https://player.vimeo.com/video/' + id + '?autoplay=1&title=0&byline=0&portrait=0';
-        f.allow = 'autoplay; fullscreen; picture-in-picture';
+        f.src = 'https://iframe.mediadelivery.net/embed/696182/' + id + '?autoplay=true&preload=true&responsive=true';
+        f.allow = 'accelerometer; gyroscope; autoplay; encrypted-media; fullscreen; picture-in-picture';
         f.setAttribute('allowfullscreen', '');
         btn.appendChild(f);
         btn.classList.add('vg-playing');
