@@ -26,6 +26,7 @@
 //                               because the follow-up copy is wedding-specific. Use "all" for every enquiry.
 
 import { randomUUID } from 'crypto';
+import { neighbourLines, shiftDay } from './_neighbours.js';
 
 const clean = (v, max = 500) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
@@ -389,6 +390,7 @@ export default async function handler(req, res) {
   // bookings would rewrite history every time a date gets booked.
   //   taken | held | in_demand | free | unchecked   (null when no date given)
   let dateStatus = null;
+  let neighbours = [];    // "⚠ Day before (Fri 9 Apr): Sarah & Tom - Nelson"
   if (eventDate) {
     // Two doors onto the same day: client bookings, and personal holds in
     // calendar_events (open days, original-music gigs). Either one blocks it.
@@ -415,16 +417,21 @@ export default async function handler(req, res) {
         return null;
       }
     };
-    const day = encodeURIComponent(eventDate);
-    let rows = null, holds = null;
-    for (let attempt = 1; attempt <= 2 && (rows === null || holds === null); attempt++) {
+    // One lookup covers the day before and after too (Jasper, 14 Dec 2026),
+    // so he can see if a gig next door is too far away to get to.
+    const days = encodeURIComponent(`(${shiftDay(eventDate, -1)},${eventDate},${shiftDay(eventDate, 1)})`);
+    let allRows = null, allHolds = null;
+    for (let attempt = 1; attempt <= 2 && (allRows === null || allHolds === null); attempt++) {
       if (attempt > 1) console.error('Date clash lookup: retrying');
       const [r1, r2] = await Promise.all([
-        rows === null ? sbGet(`clients?event_date=eq.${day}&select=name,stage`, 'clients') : rows,
-        holds === null ? sbGet(`calendar_events?event_date=eq.${day}&select=title`, 'holds') : holds,
+        allRows === null ? sbGet(`clients?event_date=in.${days}&select=name,stage,event_date,venue,event_location`, 'clients') : allRows,
+        allHolds === null ? sbGet(`calendar_events?event_date=in.${days}&select=title,event_date,location`, 'holds') : allHolds,
       ]);
-      rows = r1; holds = r2;
+      allRows = r1; allHolds = r2;
     }
+    // Same-day rows decide the tag exactly as before; the neighbours are a note only.
+    const rows = allRows && allRows.filter(c => c.event_date === eventDate);
+    const holds = allHolds && allHolds.filter(h => String(h.event_date).slice(0, 10) === eventDate);
     if (rows === null || holds === null) {
       // Don't guess. Say so in the subject and the banner, and leave the
       // dashboard record carrying the same warning.
@@ -452,6 +459,8 @@ export default async function handler(req, res) {
           : `${others.length} other people are enquiring about this date (${who}) — still unbooked`);
       }
       if (parts.length) clash = `⚠ ${parts.join('\n⚠ ')}`;
+      neighbours = neighbourLines(eventDate, allRows, allHolds);
+      if (neighbours.length) clash = [clash, ...neighbours].filter(Boolean).join('\n');
       // A real booking is immovable → DATE TAKEN. A hold is Jasper's own block
       // he could choose to cancel → DATE HELD, so the subject line tells him
       // which decision he's making before he even opens the email.
@@ -644,7 +653,7 @@ export default async function handler(req, res) {
           kind: 'enquiry',
           clientId: record.id,
           title: `${clashTag}${suspect ? '[possible spam] ' : ''}New ${evLabel} enquiry — ${name}`,
-          body: [dateLabel, location || null, snippet || null].filter(Boolean).join(' · '),
+          body: [dateLabel, location || null, ...neighbours.map(l => l.replace(/^⚠\s*/, '')), snippet || null].filter(Boolean).join(' · '),
         }),
         signal,
       }), 4000);
