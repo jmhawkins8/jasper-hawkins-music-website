@@ -535,10 +535,11 @@ export default async function handler(req, res) {
   // made. Runs before the alert so the alert can say whether it was queued.
   // Date taken by a wedding, corporate or party (Jasper, 15 Dec 2026): every
   // kind of enquiry gets the "already booked, try Lana Fia" reply, sent on its
-  // own. Other non-wedding enquiries get no draft yet. Suspected spam on a
-  // taken date is never auto-sent to Lana.
+  // own. Every other enquiry gets a first-reply draft he checks and sends
+  // (corporate/party one added 15 Dec 2026). Suspected spam on a taken date
+  // is never auto-sent to Lana.
   const autoTaken = dateStatus === 'taken';
-  const wantDraft = eventType === 'wedding' || (autoTaken && !suspect);
+  const wantDraft = eventType === 'wedding' || !(autoTaken && suspect);
   let draftNote = '';
   if (saved && wantDraft && process.env.ENQUIRY_DRAFT_KEY) {
     try {
