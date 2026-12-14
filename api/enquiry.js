@@ -27,6 +27,7 @@
 
 import { randomUUID } from 'crypto';
 import { neighbourLines, shiftDay } from './_neighbours.js';
+import { dayClash } from './_dateclash.js';
 
 const clean = (v, max = 500) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
@@ -424,7 +425,7 @@ export default async function handler(req, res) {
     for (let attempt = 1; attempt <= 2 && (allRows === null || allHolds === null); attempt++) {
       if (attempt > 1) console.error('Date clash lookup: retrying');
       const [r1, r2] = await Promise.all([
-        allRows === null ? sbGet(`clients?event_date=in.${days}&select=name,stage,event_date,venue,event_location`, 'clients') : allRows,
+        allRows === null ? sbGet(`clients?event_date=in.${days}&select=name,stage,gig_type,event_date,venue,event_location`, 'clients') : allRows,
         allHolds === null ? sbGet(`calendar_events?event_date=in.${days}&select=title,event_date,location`, 'holds') : allHolds,
       ]);
       allRows = r1; allHolds = r2;
@@ -441,35 +442,14 @@ export default async function handler(req, res) {
       clashTag = '[DATE UNCHECKED] ';
     } else {
       // Runs before the insert, so this counts who was already there.
-      const booked = rows.filter(c => c.stage !== 'enquiry' && c.stage !== 'cancelled');
-      const others = rows.filter(c => c.stage === 'enquiry');
-      const parts = [];
-      if (booked.length) {
-        parts.push(`DATE ALREADY BOOKED — ${booked.map(c => c.name).join(', ')}`);
-      }
-      if (holds.length) {
-        parts.push(`HOLD ON THIS DATE — ${holds.map(e => e.title).join(', ')} (cancel the hold if you'd rather take this)`);
-      }
-      if (others.length) {
-        // Phrased so it can be repeated to the couple more or less verbatim:
-        // "the date's still free, but someone else is looking at it too."
-        const who = others.map(c => c.name).join(', ');
-        parts.push(others.length === 1
-          ? `1 other person is enquiring about this date (${who}) — still unbooked`
-          : `${others.length} other people are enquiring about this date (${who}) — still unbooked`);
-      }
-      if (parts.length) clash = `⚠ ${parts.join('\n⚠ ')}`;
+      // Only a booked wedding, corporate or party makes the date TAKEN; a bar
+      // gig or a hold is his to move (Jasper, 15 Dec 2026). See _dateclash.js.
+      const day = dayClash(rows, holds);
+      if (day.parts.length) clash = `⚠ ${day.parts.join('\n⚠ ')}`;
       neighbours = neighbourLines(eventDate, allRows, allHolds);
       if (neighbours.length) clash = [clash, ...neighbours].filter(Boolean).join('\n');
-      // A real booking is immovable → DATE TAKEN. A hold is Jasper's own block
-      // he could choose to cancel → DATE HELD, so the subject line tells him
-      // which decision he's making before he even opens the email.
-      clashTag = booked.length ? '[DATE TAKEN] '
-        : holds.length ? '[DATE HELD] '
-        : others.length ? '[DATE IN DEMAND] ' : '';
-      dateStatus = booked.length ? 'taken'
-        : holds.length ? 'held'
-        : others.length ? 'in_demand' : 'free';
+      clashTag = day.tag;
+      dateStatus = day.status;
     }
   }
 
@@ -553,8 +533,14 @@ export default async function handler(req, res) {
   // costs the visitor ~300ms. Best-effort: a failure must never delay or fail
   // the enquiry, and the function emails Jasper itself if the draft can't be
   // made. Runs before the alert so the alert can say whether it was queued.
+  // Date taken by a wedding, corporate or party (Jasper, 15 Dec 2026): every
+  // kind of enquiry gets the "already booked, try Lana Fia" reply, sent on its
+  // own. Other non-wedding enquiries get no draft yet. Suspected spam on a
+  // taken date is never auto-sent to Lana.
+  const autoTaken = dateStatus === 'taken';
+  const wantDraft = eventType === 'wedding' || (autoTaken && !suspect);
   let draftNote = '';
-  if (saved && eventType === 'wedding' && process.env.ENQUIRY_DRAFT_KEY) {
+  if (saved && wantDraft && process.env.ENQUIRY_DRAFT_KEY) {
     try {
       const r = await withTimeout(signal => fetch(`${SB}/functions/v1/enquiry-draft`, {
         method: 'POST',
@@ -566,7 +552,9 @@ export default async function handler(req, res) {
         signal,
       }), 4000);
       if (r.ok) {
-        draftNote = '✍ A reply has been drafted in your Gmail Drafts — check it, then send.';
+        draftNote = autoTaken
+          ? '✉ Date taken: the "already booked, try Lana Fia" reply (Lana CC\'d) and Lana\'s details email send on their own in about 5 minutes. Delete the draft in Gmail to stop them.'
+          : '✍ A reply has been drafted in your Gmail Drafts - check it, then send.';
       } else {
         console.error('enquiry-draft failed:', r.status, (await r.text()).slice(0, 200));
         draftNote = '⚠ Reply draft was NOT created — reply by hand this time.';
@@ -678,7 +666,9 @@ export default async function handler(req, res) {
       addToActiveCampaign({
         name, email, phone: record.phone, eventType,
         eventDate, location, source: record.source, message,
-        dateTaken: clashTag.startsWith('[DATE TAKEN]') || clashTag.startsWith('[DATE HELD]'),
+        // Only a truly taken date stops the follow-ups: on a bar gig or hold
+        // day he may still take it (Jasper, 15 Dec 2026).
+        dateTaken: dateStatus === 'taken',
       }),
       new Promise((_, rj) => setTimeout(() => rj(new Error('AC budget exceeded')), 6000)),
     ]);
